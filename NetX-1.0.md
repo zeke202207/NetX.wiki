@@ -3,6 +3,7 @@
 	* 1.1. [简单无脑启动](#-1)
 	* 1.2. [自定义注入启动](#-1)
 	* 1.3. [带指定url启动方式](#url)
+	* 1.4. [用户如何自定义模块](#-1)
 * 2. [事件总线用法](#-1)
 	* 2.1. [发布处理](#-1)
 	* 2.2. [订阅处理](#-1)
@@ -12,6 +13,7 @@
 		* 3.1.1. [使用内置的Tenant、Strage、Store](#TenantStrageStore)
 		* 3.1.2. [扩展租户支持](#-1)
 	* 3.2. [数据库对多租户的支持](#-1)
+		* 3.2.1. [数据库迁移Margration](#Margration)
 
 <!-- vscode-markdown-toc-config
 	numbering=true
@@ -29,7 +31,7 @@ Welcome to the NetX wiki!
 
 ![startmodule](./images/startmodule.png#pic_center)
 
-> ServerHost为程序入口函数，通过使用调用Start方法即可启动程序
+    > ServerHost为程序入口函数，通过使用调用Start方法即可启动程序
 
 ###  1.1. <a name='-1'></a>简单无脑启动
   ```
@@ -51,49 +53,124 @@ ServerHost.Start(
     ServerHost.Start(RunOption.Default);
 ```
 
+###  1.4. <a name='-1'></a>用户如何自定义模块
+
+- 新建NetCore类库，并创建 ModuleInitializer.cs 文件（文件名随意，但，必须继承 ```ModuleInitializer``` 抽象类）
+    ```
+    public class ModuleInitializer1 : ModuleInitializer
+    {
+        public ModuleInitializer1()
+        {
+        }
+
+        //必须唯一
+        public override Guid Key => new Guid("00000000000000000000000000000002");
+        //声明为 用户模块
+        public override ModuleType ModuleType => ModuleType.UserModule;
+
+        //自行注入 application
+        public override void ConfigureApplication(IApplicationBuilder app, IWebHostEnvironment env, ModuleContext context)
+        {
+            
+        }
+
+        // 自行注入 services
+        public override void ConfigureServices(IServiceCollection services, IWebHostEnvironment env, ModuleContext context)
+        {
+           
+        }
+    }
+    ```
+
+- 将自定义模块生成的dll，拷贝到启动程序目录下，目录结构如下：
+    
+    ```
+    启动程序根目录
+        |
+        ├─modules
+        │  ├─module1
+        │  │  └─ref
+        |  |-- module1.dll
+        |  |-- plugin.json
+        │  ├─module2
+        │  │  └─ref
+        |  |-- module2.dll
+        |  |-- plugin.json
+    ```
+
+    > 采用约定大于配置的原则，必须NetX在启动程序根目录下建立modules文件夹 <br/>
+    > 为每一个用户模块定义一个模块文件夹（例如 module1 和 moudle2 分别为2个自定义模块）<br/>
+    > 用户模块文件夹包含3个内容： <br/>
+        1. ref为文件夹，存放用户模块依赖的一些外部文件 <br/>
+        2. module1.dll 上边工程产生的动态链接库<br/>
+        3. plugin.json 模块配置文件，请参考如下说明<br/>
+
+    ```
+        {
+            "Id": "00000000000000000000000000000001",
+            "Name": "modulename",
+            "Version": "1.0.0.0",
+            "Enabled": true,
+            "FileName": "module1.dll",
+            "IsSharedAssemblyContext":true
+        }
+
+    ```
+
+    > id: 唯一标识，与 ``` ModuleInitializer.cs ``` 保持一致 <br/>
+    > Name: 模块的名称 <br/>
+    > Version: 模块的版本 <br/>
+    > Enabled: 是否启功该模块 <br/>
+    > FileName: 业务模块动态链接库名称 <br/>
+    > IsSharedAssemblyContext: 是否为共享AssemblyContext <br/>
+    -----> true : 与NetX共用程序集 <br/>
+    -----> false: 独立程序集
+
+
+
 ##  2. <a name='-1'></a>事件总线用法
 
  > 例：Module2 进行事件发布，需要在Moudle1 （MoudleN） 中进行订阅，进行事件处理
 
 ###  2.1. <a name='-1'></a>发布处理
 - 注入事件总线
-```
-    private readonly IEventPublisher _publisher;
-    public Test2Controller(IEventPublisher publisher)
-    {
-        _publisher = publisher;
-    }
+    ```
+        private readonly IEventPublisher _publisher;
+        public Test2Controller(IEventPublisher publisher)
+        {
+            _publisher = publisher;
+        }
 
-    public async Task Test()
-    {
-        await _publisher.PublishAsync(new EventSource("zeke","hi,zeke"),new CancellationToken());
-    }
-```
+        public async Task Test()
+        {
+            await _publisher.PublishAsync(new EventSource("zeke","hi,zeke"),new CancellationToken());
+        }
+    ```
 
 ###  2.2. <a name='-1'></a>订阅处理
 
 - 注入订阅程序
     
-```
-    public override void ConfigureServices(IServiceCollection services, IWebHostEnvironment env, ModuleContext context)
-    {
-        services.AddScoped<IEventSubscriber, EventHandler>();
-    }
-```
+    ```
+        public override void ConfigureServices(IServiceCollection services, IWebHostEnvironment env, ModuleContext context)
+        {
+            services.AddScoped<IEventSubscriber, EventHandler>();
+        }
+    ```
 
 - 订阅处理程序
 
-```
-    public class EventHandler : IEventSubscriber
-    {
-        [EventSubscribe("zeke")]
-        public async Task Handler(EventHandlerExecutingContext context)
+    ```
+        public class EventHandler : IEventSubscriber
         {
-            Console.WriteLine("ok");
-            await Task.CompletedTask;
+            [EventSubscribe("zeke")]
+            public async Task Handler(EventHandlerExecutingContext context)
+            {
+                Console.WriteLine("ok");
+                await Task.CompletedTask;
+            }
         }
-    }
-```
+    ```
 ###  2.3. <a name='-1'></a> 注意事项
 
    * 事件发布的```EventSource```中的```EventId```一定与订阅处理```EventSubscribe```特性中的```EventId```一致
@@ -108,6 +185,15 @@ ServerHost.Start(
 
 ```
  services.AddMutiTenancy()
+                .WithDatabaseInfo(new DatabaseInfo()
+                {
+                    DatabaseHost = "127.0.0.1",
+                    DatabaseName = "mytestdb",
+                    DatabasePort = 3306,
+                    DatabaseType = DatabaseType.MySql,
+                    UserId = "root",
+                    Password = "root"
+                })
                 .WithResolutionStrategy<HeaderResolutionStrategy>()
                 .WithStore<InMemoryTenantStore>()
                 .WithPerTenantOptions<CookiePolicyOptions>((options, tenant) =>
@@ -120,16 +206,20 @@ ServerHost.Start(
 > HeaderResolutionStrategy要求：Http请求Header必须包含：identifier 的key，其值为 租户唯一身份标识 <br/>
 InMemoryTenantStore要求：根目录的config文件夹必须有tenants.json，在json文件内部配置好所有租户信息
 
+> WithDatabaseInfo 配置组合数据库，支持自动migration（[数据库迁移Margration](#Margration)），多租户情况下，将自动生成 [租户id-数据库名] 形式的新数据库
+
+> 获取当前请求的租户信息： ``` TenantContext.Current.Principal ``` 
+
 ####  3.1.2. <a name='-1'></a>扩展租户支持
 
 #####  3.2.1. <a name='Tenant'></a>自定义Tenant类扩展
     
-    ```
-        public class AppTenant : Tenant
-        {
-            public string YourProperty{get;set;}
-        }
-    ```
+```
+    public class AppTenant : Tenant
+    {
+        public string YourProperty{get;set;}
+    }
+```
 #####  3.2.2. <a name='-1'></a>自定义租户策略
 
 ```
@@ -175,3 +265,78 @@ public class YourTenantStore : ITenantStore<Tenant>
 ```
 
 ###  3.2. <a name='-1'></a>数据库对多租户的支持
+
+####  3.2.1. <a name='Margration'></a>数据库迁移Margration
+
+##### 独立的数据库迁移类库
+
+- 生成一个独立的数据库迁移模块(参考[用户如何自定义模块](#-1))，并配置其 Initializer 类
+
+    ```
+    public class ModuleInitializerDatabaseSetup : ModuleInitializer
+        {
+            public override Guid Key => new Guid("10000000000000000000000000000001");
+
+            public override ModuleType ModuleType => ModuleType.UserModule;
+
+            public override void ConfigureApplication(IApplicationBuilder app, IWebHostEnvironment env, ModuleContext context)
+            {
+                
+            }
+
+            public override void ConfigureServices(IServiceCollection services, IWebHostEnvironment env, ModuleContext context)
+            {
+                services.AddMigratorAssembly(new Assembly[] { Assembly.GetExecutingAssembly() });
+            }
+        }   
+    ```
+    > 最主要的是 注入这个程序集 ```services.AddMigratorAssembly(new Assembly[] { Assembly.GetExecutingAssembly() });```
+
+- 配置迁移类（生成数据库表和初始化数据）
+    1. 生成数据库表
+    
+        ```
+            /// <summary>
+            /// 建表
+            /// </summary>
+            [Migration(20220816103500)]
+            public class AddLogTable : Migration
+            {
+                public override void Up()
+                {
+                    Create.Table("Log")
+                        .WithColumn("Id").AsInt64().PrimaryKey().Identity()
+                        .WithColumn("Text").AsString();
+                }
+
+                public override void Down()
+                {
+                    Delete.Table("Log");
+                }
+            }
+        ```
+
+    2. 初始化数据
+    
+        ```
+            /// <summary>
+            /// 初始化数据
+            /// </summary>
+            [Migration(20230816103500)]
+            public class InitLogData : Migration
+            {
+                public override void Up()
+                {
+                Insert.IntoTable("Log")
+                    .Row(new { Id = 1, Text ="zeke" });
+                }
+
+                public override void Down()
+                {
+                    Execute.Sql("delete * from log where id = 1");
+                }
+            }
+        ```
+    3. 注意事项
+        > [Migration(数字)] ：```数字```必须唯一，将按照 ```数字``` 从小到大的顺序执行 （建议使用日期+时间方式）<br/>
+        > 初始化数据迁移类 ```[Migration(数字)]``` 标签 中的数字一定要大于其使用的表的建数字，用人类的预言表述，就是必须有表之后才能插入数据<br/>
