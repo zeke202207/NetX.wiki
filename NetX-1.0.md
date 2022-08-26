@@ -340,3 +340,44 @@ public class YourTenantStore : ITenantStore<Tenant>
     3. 注意事项
         > [Migration(数字)] ：```数字```必须唯一，将按照 ```数字``` 从小到大的顺序执行 （建议使用日期+时间方式）<br/>
         > 初始化数据迁移类 ```[Migration(数字)]``` 标签 中的数字一定要大于其使用的表的建数字，用人类的预言表述，就是必须有表之后才能插入数据<br/>
+
+## 4. 强大的Api文档
+
+NetX使用Swagger进行api文档管理，并在其基础上进行扩展。
+
+### 4.1 Api分组功能与接口描述
+
+    ```
+        [ApiControllerDescription("Module2", Description = "测试控制器描述Module2", HeaderKeys = new string[] { "version","x-test1","x-test2" })]
+            public class Test2Controller : BaseController
+            {
+                 [ApiActionDescription("获取访问Token接口")]
+                 [NoPermission]
+                 [HttpGet]
+                 public ActionResult GetToken()
+                 {
+                    return new JsonResult(_login.Handle(new ClaimModel()
+                    {
+                        UserId = "12345",
+                        LoginName = "abc",
+                        DisplayName = "zeke"
+                    }, String.Empty));
+                    //return Task.FromResult(Newtonsoft.Json.JsonConvert.SerializeObject( _login.Hand(claims.ToArray(), String.Empty)));
+                 }
+            }
+        }
+    ```
+
+> 其中，ApiControllerDescription 和 ApiActionDescription 特性完成了这一功能。
+> ApiControllerDescription : 设置 分组名称，Controller描述，Header设置
+> ApiActionDescription : action信息描述
+
+### 4.2 Api接口（JWT）权限认证
+
+### 4.3 Api接口支持自定义Http请求Header设置
+
+效果图：
+
+![startmodule](./images/swagger1.png#pic_center)
+
+![startmodule](./images/swagger2.png#pic_center)
