@@ -12,12 +12,14 @@
 	* 3.1. [框架对多租户的支持](#-1)
 		* 3.1.1. [使用内置的Tenant、Strage、Store](#TenantStrageStore)
 		* 3.1.2. [扩展租户支持](#-1)
-	* 3.2. [数据库对多租户的支持](#-1)
-		* 3.2.1. [数据库迁移Margration](#Margration)
-* 4. [4. 强大的Api文档](#Api)
-	* 4.1. [4.1 Api分组功能与接口描述](#Api-1)
-	* 4.2. [4.2 Api接口（JWT）权限认证](#ApiJWT)
-	* 4.3. [4.3 Api接口支持自定义Http请求Header设置](#ApiHttpHeader)
+	* 3.2. [配置文件对多租户的支持 (推荐使用)](#-1)
+	* 3.3. [数据库对多租户的支持](#-1)
+		* 3.3.1. [数据库迁移Margration](#Margration)
+		* 3.3.2. [多组合数据库自动切换](#-1)
+* 4. [ 强大的Api文档](#Api)
+	* 4.1. [ Api分组功能与接口描述](#Api-1)
+	* 4.2. [ Api接口（JWT）权限认证](#ApiJWT)
+	* 4.3. [ Api接口支持自定义Http请求Header设置](#ApiHttpHeader)
 
 <!-- vscode-markdown-toc-config
 	numbering=true
@@ -188,7 +190,8 @@ ServerHost.Start(
 ####  3.1.1. <a name='TenantStrageStore'></a>使用内置的Tenant、Strage、Store
 
 ```
- services.AddMutiTenancy()
+ services.AddMutiTenancy(TenantType.Single)
+                //.WithTenancyDatabase(config)
                 .WithDatabaseInfo(new DatabaseInfo()
                 {
                     DatabaseHost = "127.0.0.1",
@@ -267,10 +270,54 @@ public class YourTenantStore : ITenantStore<Tenant>
     }
 }
 ```
+###  3.2. <a name='-1'></a>配置文件对多租户的支持 (推荐使用)
 
-###  3.2. <a name='-1'></a>数据库对多租户的支持
+```
+{
+  "databaseinfo": {
+    "databasehost": "www.liuping.org.cn",
+    "databasename": "netx-zeke",
+    "databaseport": "8306",
+    "databasetype": "0",
+    "userid": "root",
+    "password": "l/y+KD4Pa5Gj8jjloR5WyQ=="
+  },
+  "tenantconfig": {
+    "tenanttype": 0,
+    "resolutionstrategy": "NetX.Tenants.HostResolutionStrategy",
+    "storestrategy": "NetX.Tenants.InMemoryTenantStore",
+    "tenants": [
+      {
+        "tenantid": "1",
+        "identifier": "zeke"
+      },
+      {
+        "tenantid": "2",
+        "identifier": "zeke1"
+      }
+    ]
+  }
+}
+```
+> tenanttype ：租户类型的枚举 ： 单租户系统、多租户系统<br/>
+resolutionstrategy: 租户信息解析策略<br/>
+storestrategy： 租户信息存储策略<br/>
+tenants: 租户列表,```tenanttype```为多租户系统时生效<br/>
 
-####  3.2.1. <a name='Margration'></a>数据库迁移Margration
+使用方法
+```
+    services.AddTenancy(config).Build();
+
+    ...
+    
+    app.UseMultiTenancy()
+    .UserTenancyDatabase();
+```
+
+
+###  3.3. <a name='-1'></a>数据库对多租户的支持
+
+####  3.3.1. <a name='Margration'></a>数据库迁移Margration
 
 ##### 独立的数据库迁移类库
 
@@ -345,7 +392,7 @@ public class YourTenantStore : ITenantStore<Tenant>
         > [Migration(数字)] ：```数字```必须唯一，将按照 ```数字``` 从小到大的顺序执行 （建议使用日期+时间方式）<br/>
         > 初始化数据迁移类 ```[Migration(数字)]``` 标签 中的数字一定要大于其使用的表的建数字，用人类的预言表述，就是必须有表之后才能插入数据<br/>
 
-#### 多组合数据库自动切换
+####  3.3.2. <a name='-1'></a>多组合数据库自动切换
 
 ##### 注入数据库配置
 
@@ -424,7 +471,7 @@ public class YourTenantStore : ITenantStore<Tenant>
 > 通过 TenantContext 类，对租户信息进行了封装
 
 
-##  4. <a name='Api'></a>4. 强大的Api文档
+##  4. <a name='Api'></a> 强大的Api文档
 
 NetX使用Swagger进行api文档管理，并在其基础上进行扩展。
 
